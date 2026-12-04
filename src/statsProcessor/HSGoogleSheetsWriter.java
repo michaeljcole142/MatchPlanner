@@ -1,5 +1,5 @@
 package statsProcessor;
-
+import java.text.DecimalFormat;
 
 import java.util.*;
 
@@ -21,6 +21,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.text.DecimalFormat;
 
 /**
  * This class is used to write to googlesheets any of the data that has been
@@ -36,6 +37,10 @@ class HSGoogleSheetsWriter  {
 	private Sheets service;
 
 	public static String GAMEPLAN_SHEET="GamePlan";
+	public static String SEEDING_POINTS_SHEET="SeedingPoints";
+	public static String VERBOSE_SEEDING_POINTS_SHEET="VerboseSeedingPoints";
+	private static String SHEET_SEEDING_PRESTIGE_MASTER="SeedingPrestigeMaster";
+
 	public static String VERBOSE_TEAM_SHEET="VerboseTeam";
 	private static final List<String> SCOPES = Collections.singletonList(SheetsScopes.SPREADSHEETS);
 	private static final String CREDENTIALS_FILE_PATH = "./credentials.json";
@@ -261,9 +266,7 @@ class HSGoogleSheetsWriter  {
 			}
 			
 			while ( aw.size() > count ) {
-				Wrestler w = aw.get(count);
-				System.out.println("w=" + w);
-				
+				Wrestler w = aw.get(count);				
 				String wWeight = w.getPrintWeight();
 				
 				if ( wWeight.equals(hsweights[ii])) {
@@ -277,6 +280,7 @@ class HSGoogleSheetsWriter  {
 					if ( w.getRecordBreakdown().length() > 0 ) {
 						breakdownData = w.getRecordBreakdown() + ";" + w.getMatchesAtWeightString();
 					} 
+
 					String lastYearData=w.getTrackLastYearRecord();
 					if ( lastYearData == null ) {
 						lastYearData="";
@@ -980,5 +984,513 @@ class HSGoogleSheetsWriter  {
 		}
 		return;
 		
+	}
+	public void writeSeedingPoints(Team homeTeam) throws Exception {
+		this.writeSeedingPointsVerbose(homeTeam);
+		/* If GamePlan exists, delete it and start fresh. */
+		if ( this.getSheetId(SEEDING_POINTS_SHEET) > 0 )  {
+			verboseMessage("Seeding Points Sheet found at index " + this.getSheetId(SEEDING_POINTS_SHEET) );
+			List<Request> delRequests = new ArrayList<Request>();
+			DeleteSheetRequest delSheet = new DeleteSheetRequest();
+			delSheet.setSheetId(this.getSheetId(SEEDING_POINTS_SHEET));
+			    delRequests.add(new Request().setDeleteSheet(delSheet));
+				BatchUpdateSpreadsheetRequest requestBody = new BatchUpdateSpreadsheetRequest();
+				requestBody.setRequests(delRequests);
+				service.spreadsheets().batchUpdate(this.getSheetId(), requestBody).execute();
+				verboseMessage("Seeding Points Sheet deleted." );
+		}
+		GridCoordinate startGrid = new GridCoordinate().setSheetId(this.getSheetId(SEEDING_POINTS_SHEET)).setRowIndex(0).setColumnIndex(0);
+		UpdateCellsRequest body = new UpdateCellsRequest().setStart(startGrid).setFields("*");
+		List<RowData> rows = new ArrayList<RowData>();
+
+		Hashtable<String,Wrestler> theRoster = homeTeam.getRoster();					
+	   	Collection<Wrestler> wc = theRoster.values();
+	   	ArrayList<Wrestler> aw = new ArrayList<Wrestler> (wc);	
+
+			
+		List<CellData> r1 = new ArrayList<CellData>();
+		r1.add(new CellData());
+		CellData titleCell =new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Seeding Points For:" + homeTeam.getTeamName()));
+		r1.add(titleCell);
+//	    CellFormat titleFormat = new CellFormat();
+//	    titleCell.setUserEnteredFormat(titleFormat);
+//	    TextFormat f = new TextFormat();
+//	    f.setFontSize(25);
+//	    f.setBold(true);
+//	    titleFormat.setTextFormat(f);
+	
+		rows.add(new RowData().setValues(r1));
+
+		List<CellData> blankrow = new ArrayList<CellData>();
+		rows.add(new RowData().setValues(blankrow));
+		rows.add(new RowData().setValues(blankrow));
+
+		List<CellData> headerrow = new ArrayList<CellData>();
+		rows.add(new RowData().setValues(headerrow));
+			
+		CellFormat headerFormat = new CellFormat();
+		TextFormat hf = new TextFormat();
+		hf.setBold(true);
+		headerFormat.setTextFormat(hf);		
+		headerFormat.setWrapStrategy("WRAP");
+
+//		Borders hBorders = new Borders();
+//		hBorders.setTop(new Border().setStyle("SOLID_THICK"));
+//		hBorders.setBottom(new Border().setStyle("SOLID_THICK"));
+//		headerFormat.setBorders(hBorders);
+			
+		CellData weightH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Weight"));
+		headerrow.add(weightH);
+//		CellFormat leftHeaderFormat = headerFormat.clone();
+//		leftHeaderFormat.getBorders().setLeft(new Border().setStyle("SOLID_THICK"));
+		weightH.setUserEnteredFormat(headerFormat);
+	
+		CellData nameH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Name"));
+		headerrow.add(nameH);
+		nameH.setUserEnteredFormat(headerFormat);
+		CellData gradeH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Grade"));
+		headerrow.add(gradeH);
+		gradeH.setUserEnteredFormat(headerFormat);
+		CellData recordH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Record"));
+		headerrow.add(recordH);
+		recordH.setUserEnteredFormat(headerFormat);
+		
+		CellData prestigeH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Prestige"));
+		headerrow.add(prestigeH);
+		prestigeH.setUserEnteredFormat(headerFormat);
+		
+		CellData caliberPtsNH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Caliber Pts"));
+		headerrow.add(caliberPtsNH);
+		caliberPtsNH.setUserEnteredFormat(headerFormat);
+		
+		CellData matchPtsNH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Match Pts"));
+		headerrow.add(matchPtsNH);
+		matchPtsNH.setUserEnteredFormat(headerFormat);
+		
+		CellData prestigeNH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Prestige Pts"));
+		headerrow.add(prestigeNH);
+		prestigeNH.setUserEnteredFormat(headerFormat);
+		
+		CellData totalPtsH = new CellData().setUserEnteredValue(new ExtendedValue().setStringValue("Total Pts"));
+		headerrow.add(totalPtsH);
+		totalPtsH.setUserEnteredFormat(headerFormat);
+
+		int count=0;			
+		while ( aw.size() > count ) {
+			Wrestler w = aw.get(count);
+			List<Bout> boutss=w.getBouts();
+			
+			System.out.println("w=" + w);							
+					
+			List<CellData> row = writeSeedingPointsRow(w);
+							
+			rows.add(new RowData().setValues(row));
+			count ++;					
+		}
+		
+		AddSheetRequest addSheet = new AddSheetRequest();
+		addSheet.setProperties(new SheetProperties().setTitle(SEEDING_POINTS_SHEET));
+		List<Request> requests = new ArrayList<Request>();
+		    
+		requests.add(new Request().setAddSheet(addSheet));
+		BatchUpdateSpreadsheetRequest requestBody = new BatchUpdateSpreadsheetRequest();
+		requestBody.setRequests(requests);
+
+		service.spreadsheets().batchUpdate(this.getSheetId(), requestBody).execute();
+				
+		/* Setting the body data of the gameplan sheet. */
+		body.setRows(rows);
+		List<Request> updateCellsRequestList = new ArrayList<Request>();
+
+		/* We created a new gameplan sheet.  need to set the grid on the update request */
+		startGrid.setSheetId(this.getSheetId(SEEDING_POINTS_SHEET));
+
+		updateCellsRequestList.add(new Request().setUpdateCells(body));               
+
+		BatchUpdateSpreadsheetRequest batchUpdateR = new BatchUpdateSpreadsheetRequest();
+		batchUpdateR.setRequests(updateCellsRequestList);
+		service.spreadsheets().batchUpdate(this.getSheetId(), batchUpdateR).execute();
+		/*
+		
+		AutoResizeDimensionsRequest resizeR = new AutoResizeDimensionsRequest ();
+	    DimensionRange dimensions = new DimensionRange().setDimension("COLUMNS").setStartIndex(0).setEndIndex(1);
+	    dimensions.setSheetId(this.getSheetId(SEEDING_POINTS_SHEET));
+		resizeR.setDimensions(dimensions);
+		List<Request> resizeCellsRequestList = new ArrayList<Request>();
+		resizeCellsRequestList.add(new Request().setAutoResizeDimensions(resizeR));
+	    DimensionRange dimensions2 = new DimensionRange().setDimension("COLUMNS").setStartIndex(2).setEndIndex(7);
+	    dimensions2.setSheetId(this.getSheetId(SEEDING_POINTS_SHEET));
+	    AutoResizeDimensionsRequest resizeR2 = new AutoResizeDimensionsRequest ();
+		resizeR2.setDimensions(dimensions2);
+	    resizeCellsRequestList.add(new Request().setAutoResizeDimensions(resizeR2));
+	    
+	    DimensionRange dimensions3 = new DimensionRange().setDimension("COLUMNS").setStartIndex(8).setEndIndex(11);
+	    dimensions3.setSheetId(this.getSheetId(SEEDING_POINTS_SHEET));
+	    AutoResizeDimensionsRequest resizeR3 = new AutoResizeDimensionsRequest ();
+		resizeR3.setDimensions(dimensions3);
+	    resizeCellsRequestList.add(new Request().setAutoResizeDimensions(resizeR3));
+
+	    Request nameWidthR = new Request().setUpdateDimensionProperties(new UpdateDimensionPropertiesRequest()
+                        .setRange(new DimensionRange().setSheetId(this.getSheetId(SEEDING_POINTS_SHEET)).setDimension("COLUMNS").setStartIndex(1).setEndIndex(2))
+                        .setProperties(new DimensionProperties().setPixelSize(200))
+                        .setFields("pixelSize"));
+	    resizeCellsRequestList.add(nameWidthR); 
+	    
+	    Request recWidthR = new Request().setUpdateDimensionProperties(new UpdateDimensionPropertiesRequest()
+                .setRange(new DimensionRange().setSheetId(this.getSheetId(SEEDING_POINTS_SHEET)).setDimension("COLUMNS").setStartIndex(4).setEndIndex(5))
+                .setProperties(new DimensionProperties().setPixelSize(350))
+                .setFields("pixelSize"));
+	    resizeCellsRequestList.add(recWidthR); 
+	    
+	    Request notesWidthR = new Request().setUpdateDimensionProperties(new UpdateDimensionPropertiesRequest()
+                .setRange(new DimensionRange().setSheetId(this.getSheetId(SEEDING_POINTS_SHEET)).setDimension("COLUMNS").setStartIndex(7).setEndIndex(8))
+                .setProperties(new DimensionProperties().setPixelSize(300))
+                .setFields("pixelSize"));
+	    resizeCellsRequestList.add(notesWidthR); 
+	    Request wiWidthR = new Request().setUpdateDimensionProperties(new UpdateDimensionPropertiesRequest()
+                .setRange(new DimensionRange().setSheetId(this.getSheetId(SEEDING_POINTS_SHEET)).setDimension("COLUMNS").setStartIndex(8).setEndIndex(11))
+                .setProperties(new DimensionProperties().setPixelSize(80))
+                .setFields("pixelSize"));
+	    resizeCellsRequestList.add(wiWidthR); 
+	    
+	 	    
+		batchUpdateR.setRequests(resizeCellsRequestList);
+		service.spreadsheets().batchUpdate(this.getSheetId(), batchUpdateR).execute();
+	*/	
+		return;
+	}
+	private List<CellData> writeSeedingPointsRow(Wrestler w) {
+			
+		/* Row Borders */
+//		Borders rowMidBorders = new Borders();
+//		rowMidBorders.setBottom(new Border().setStyle("SOLID"));
+//		Borders rowLeftBorders = new Borders();
+//		rowLeftBorders.setBottom(new Border().setStyle("SOLID"));
+//		rowLeftBorders.setLeft(new Border().setStyle("SOLID_THICK"));
+//		Borders rowRightBorders = new Borders();
+//		rowRightBorders.setBottom(new Border().setStyle("SOLID"));
+//		rowRightBorders.setRight(new Border().setStyle("SOLID_THICK"));
+		
+//		Borders nwMidBorders = rowMidBorders.clone(); nwMidBorders.setTop(new Border().setStyle("SOLID_THICK"));
+//		Borders nwLeftBorders = rowLeftBorders.clone(); nwLeftBorders.setTop(new Border().setStyle("SOLID_THICK"));
+//		Borders nwRightBorders = rowRightBorders.clone(); nwRightBorders.setTop(new Border().setStyle("SOLID_THICK"));
+		
+	    TextFormat f = new TextFormat();
+	    f.setFontSize(25);
+	    f.setBold(true);
+	    
+		List<CellData> row = new ArrayList<CellData>();			
+
+		CellData weightDataCell = new CellData(); 
+		CellFormat weightDataCellFormat = new CellFormat();
+//		weightDataCellFormat.setBorders(nwLeftBorders);
+		weightDataCell.setUserEnteredFormat(weightDataCellFormat);
+		weightDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(w.getPrintWeight())) ;
+		row.add(weightDataCell);
+
+		CellData nameDataCell = new CellData(); 
+		CellFormat nameDataCellFormat = new CellFormat();
+//		nameDataCellFormat.setBorders(nwMidBorders);
+		nameDataCell.setUserEnteredFormat(nameDataCellFormat);
+		row.add(nameDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(w.getName())) ) ;
+	
+		WrestlingLanguage.Grade g = w.getGrade();
+
+		String gg = "NoGrade";
+		if (g != null) { gg = g.toString(); }
+		
+		CellData gradeDataCell = new CellData(); 
+		CellFormat gradeDataCellFormat = new CellFormat();
+//		gradeDataCellFormat.setBorders(nwMidBorders);
+		gradeDataCell.setUserEnteredFormat(gradeDataCellFormat);
+		row.add(gradeDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(gg)) ) ;
+		
+		CellData recordDataCell = new CellData(); 
+		CellFormat recordDataCellFormat = new CellFormat();
+//		recordDataCellFormat.setBorders(nwMidBorders);
+		recordDataCell.setUserEnteredFormat(recordDataCellFormat);
+		row.add(recordDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(w.getRecordString())) ) ;
+		
+		CellData prestigeDataCell = new CellData(); 
+		CellFormat prestigeDataCellFormat = new CellFormat();	
+		String p="";
+		if ( w.getMasterSeedingPrestige() != null ) {
+			p=w.getMasterSeedingPrestige().toString();
+		}
+		prestigeDataCell.setUserEnteredFormat(prestigeDataCellFormat);
+		row.add(prestigeDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(p)))  ;
+
+		CellData caliberNDataCell = new CellData(); 
+		caliberNDataCell.setUserEnteredFormat(prestigeDataCellFormat);
+		Integer cal = w.calculateCaliberPoints();
+		row.add(caliberNDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(cal.toString())))  ;
+		
+		CellData matchNDataCell = new CellData(); 
+		matchNDataCell.setUserEnteredFormat(prestigeDataCellFormat);
+		double d = w.calculateMatchPoints();
+		row.add(matchNDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(Double.toString(d))))  ;
+		
+		CellData prestigeNDataCell = new CellData(); 
+		prestigeNDataCell.setUserEnteredFormat(prestigeDataCellFormat);
+		Integer prestige=w.calculatePrestigePoints();
+		row.add(prestigeNDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(prestige.toString())))  ;
+	
+		
+		CellData totalDataCell = new CellData(); 
+		totalDataCell.setUserEnteredFormat(prestigeDataCellFormat);
+		Double total=prestige+d+cal;
+		DecimalFormat df = new DecimalFormat("#.##");
+	    String formatted = df.format(total);
+		row.add(totalDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(formatted)))  ;
+		
+		return row;
+	}
+	public void writeSeedingPointsVerbose(Team homeTeam) throws Exception {
+		
+		if ( this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET) > 0 )  {
+			verboseMessage("Seeding Points Sheet found at index " + this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET) );
+			List<Request> delRequests = new ArrayList<Request>();
+			DeleteSheetRequest delSheet = new DeleteSheetRequest();
+			delSheet.setSheetId(this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET));
+			    delRequests.add(new Request().setDeleteSheet(delSheet));
+				BatchUpdateSpreadsheetRequest requestBody = new BatchUpdateSpreadsheetRequest();
+				requestBody.setRequests(delRequests);
+				service.spreadsheets().batchUpdate(this.getSheetId(), requestBody).execute();
+				verboseMessage("Verbose Seeding Points Sheet deleted." );
+		}
+		GridCoordinate startGrid = new GridCoordinate().setSheetId(this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET)).setRowIndex(0).setColumnIndex(0);
+		UpdateCellsRequest body = new UpdateCellsRequest().setStart(startGrid).setFields("*");
+		List<RowData> rows = new ArrayList<RowData>();
+
+		Hashtable<String,Wrestler> theRoster = homeTeam.getRoster();					
+	   	Collection<Wrestler> wc = theRoster.values();
+	   	ArrayList<Wrestler> aw = new ArrayList<Wrestler> (wc);	
+	   	
+		int count=0;			
+		while ( aw.size() > count ) {
+			Wrestler w = aw.get(count);
+			List<Bout> boutss=w.getBouts();
+			for (int ii = 0; ii < boutss.size(); ii++) {
+		        List<CellData> row = writeSeedingPointsVerboseRow(boutss.get(ii), homeTeam);	
+		        rows.add(new RowData().setValues(row));
+			}
+			count ++;					
+		}
+		AddSheetRequest addSheet = new AddSheetRequest();
+		addSheet.setProperties(new SheetProperties().setTitle(VERBOSE_SEEDING_POINTS_SHEET));
+		List<Request> requests = new ArrayList<Request>();
+		    
+		requests.add(new Request().setAddSheet(addSheet));
+		BatchUpdateSpreadsheetRequest requestBody = new BatchUpdateSpreadsheetRequest();
+		requestBody.setRequests(requests);
+
+		service.spreadsheets().batchUpdate(this.getSheetId(), requestBody).execute();
+				
+		/* Setting the body data of the gameplan sheet. */
+		body.setRows(rows);
+		List<Request> updateCellsRequestList = new ArrayList<Request>();
+
+		/* We created a new gameplan sheet.  need to set the grid on the update request */
+		startGrid.setSheetId(this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET));
+
+		updateCellsRequestList.add(new Request().setUpdateCells(body));               
+
+		BatchUpdateSpreadsheetRequest batchUpdateR = new BatchUpdateSpreadsheetRequest();
+		batchUpdateR.setRequests(updateCellsRequestList);
+		service.spreadsheets().batchUpdate(this.getSheetId(), batchUpdateR).execute();
+		
+		
+		AutoResizeDimensionsRequest resizeR = new AutoResizeDimensionsRequest ();
+	    DimensionRange dimensions = new DimensionRange().setDimension("COLUMNS").setStartIndex(0).setEndIndex(1);
+	    dimensions.setSheetId(this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET));
+		resizeR.setDimensions(dimensions);
+		List<Request> resizeCellsRequestList = new ArrayList<Request>();
+
+		resizeCellsRequestList.add(new Request().setAutoResizeDimensions(resizeR));
+	    DimensionRange dimensions2 = new DimensionRange().setDimension("COLUMNS").setStartIndex(2).setEndIndex(7);
+	    dimensions2.setSheetId(this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET));
+	    AutoResizeDimensionsRequest resizeR2 = new AutoResizeDimensionsRequest ();
+		resizeR2.setDimensions(dimensions2);
+	    resizeCellsRequestList.add(new Request().setAutoResizeDimensions(resizeR2));
+	    
+	    DimensionRange dimensions3 = new DimensionRange().setDimension("COLUMNS").setStartIndex(8).setEndIndex(11);
+	    dimensions3.setSheetId(this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET));
+	    AutoResizeDimensionsRequest resizeR3 = new AutoResizeDimensionsRequest ();
+		resizeR3.setDimensions(dimensions3);
+	    resizeCellsRequestList.add(new Request().setAutoResizeDimensions(resizeR3));
+
+	    Request nameWidthR = new Request().setUpdateDimensionProperties(new UpdateDimensionPropertiesRequest()
+                        .setRange(new DimensionRange().setSheetId(this.getSheetId(VERBOSE_SEEDING_POINTS_SHEET)).setDimension("COLUMNS").setStartIndex(1).setEndIndex(2))
+                        .setProperties(new DimensionProperties().setPixelSize(200))
+                        .setFields("pixelSize"));
+	    resizeCellsRequestList.add(nameWidthR); 
+	    
+	    Request recWidthR = new Request().setUpdateDimensionProperties(new UpdateDimensionPropertiesRequest()
+                .setRange(new DimensionRange().setSheetId(this.getSheetId(SEEDING_POINTS_SHEET)).setDimension("COLUMNS").setStartIndex(4).setEndIndex(5))
+                .setProperties(new DimensionProperties().setPixelSize(350))
+                .setFields("pixelSize"));
+	    resizeCellsRequestList.add(recWidthR); 
+    
+	    Request notesWidthR = new Request().setUpdateDimensionProperties(new UpdateDimensionPropertiesRequest()
+                .setRange(new DimensionRange().setSheetId(this.getSheetId(SEEDING_POINTS_SHEET)).setDimension("COLUMNS").setStartIndex(7).setEndIndex(8))
+                .setProperties(new DimensionProperties().setPixelSize(300))
+                .setFields("pixelSize"));
+	    resizeCellsRequestList.add(notesWidthR);
+
+	    Request wiWidthR = new Request().setUpdateDimensionProperties(new UpdateDimensionPropertiesRequest()
+                .setRange(new DimensionRange().setSheetId(this.getSheetId(SEEDING_POINTS_SHEET)).setDimension("COLUMNS").setStartIndex(8).setEndIndex(10))
+                .setProperties(new DimensionProperties().setPixelSize(80))
+                .setFields("pixelSize"));
+	    resizeCellsRequestList.add(wiWidthR); 
+	    
+	    
+		batchUpdateR.setRequests(resizeCellsRequestList);
+		service.spreadsheets().batchUpdate(this.getSheetId(), batchUpdateR).execute();
+		
+		return;
+	}
+	private List<CellData> writeSeedingPointsVerboseRow(Bout b,Team homeTeam){
+		
+		List<CellData> row = new ArrayList<CellData>();			
+
+		//weight + mainName +  winOrLose + result + opponentName + opponentTeam + matchDate + title + round;
+
+		CellData weightDataCell = new CellData(); 		
+		weightDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(b.getWeight())) ;
+		row.add(weightDataCell);
+
+		CellData nameDataCell = new CellData(); 		
+		row.add(nameDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(b.getMainName())) ) ;
+
+		CellData wOrLDataCell = new CellData(); 		
+		if ( b.getWinOrLose() == WrestlingLanguage.WinOrLose.WIN ) {
+			row.add(wOrLDataCell.setUserEnteredValue(new ExtendedValue().setStringValue("W")));
+		} else {
+			row.add(wOrLDataCell.setUserEnteredValue(new ExtendedValue().setStringValue("L")));			
+		}
+		CellData resultDataCell = new CellData(); 		
+		row.add(resultDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(b.getResult())) ) ;
+
+		CellData opponentNameDataCell = new CellData(); 		
+		row.add(opponentNameDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(b.getOpponentName())) ) ;
+	
+		CellData opponentTeamDataCell = new CellData(); 		
+		row.add(opponentTeamDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(b.getOpponentTeam())) ) ;
+	
+		CellData matchDateDataCell = new CellData(); 		
+		row.add(matchDateDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(b.getMatchDate())) ) ;
+
+		Event e = b.getEvent();
+		String title = "";
+		if ( e != null ) title=e.getEventTitle();	
+		CellData eventDataCell = new CellData(); 		
+		row.add(eventDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(title)) ) ;
+		
+		CellData roundDataCell = new CellData(); 		
+		row.add(roundDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(b.getRound())) ) ;
+	
+		String p="None found";
+		if ( homeTeam.isOnOpponentPrestigeTeamList(b.getOpponentTeam())) {
+			p="";
+		} else {
+			p="Team not processed";
+		}
+		Wrestler o = homeTeam.getWrestlerPrestige(b.getOpponentName(),b.getOpponentTeam());
+		Integer pts=0;
+		if ( o != null ) {
+			p=o.getHighestSeedingPrestige();
+			pts=b.getCaliberPoints();
+		};
+		CellData prestigeCell = new CellData(); 		
+		row.add(prestigeCell.setUserEnteredValue(new ExtendedValue().setStringValue(p)) ) ;
+		
+		
+		CellData caliberPointsCell = new CellData(); 		
+		row.add(caliberPointsCell.setUserEnteredValue(new ExtendedValue().setStringValue(pts.toString())) ) ;
+		return row;
+	}
+	
+
+	public void writeMasterSeedingPoints(Team homeTeam) throws Exception {
+
+		if ( this.getSheetId(SHEET_SEEDING_PRESTIGE_MASTER) > 0 )  {
+			verboseMessage("Seeding Points Sheet found at index " + this.getSheetId(SHEET_SEEDING_PRESTIGE_MASTER) );
+			List<Request> delRequests = new ArrayList<Request>();
+			DeleteSheetRequest delSheet = new DeleteSheetRequest();
+			delSheet.setSheetId(this.getSheetId(SHEET_SEEDING_PRESTIGE_MASTER));
+			    delRequests.add(new Request().setDeleteSheet(delSheet));
+				BatchUpdateSpreadsheetRequest requestBody = new BatchUpdateSpreadsheetRequest();
+				requestBody.setRequests(delRequests);
+				service.spreadsheets().batchUpdate(this.getSheetId(), requestBody).execute();
+				verboseMessage("Prestige Master Seeding Points Sheet deleted." );
+		}
+		GridCoordinate startGrid = new GridCoordinate().setSheetId(this.getSheetId(SHEET_SEEDING_PRESTIGE_MASTER)).setRowIndex(0).setColumnIndex(0);
+		UpdateCellsRequest body = new UpdateCellsRequest().setStart(startGrid).setFields("*");
+		List<RowData> rows = new ArrayList<RowData>();
+
+		Hashtable<String,Wrestler> theOpponents = homeTeam.getOpponentPrestigeHash();					
+	   	Collection<Wrestler> wc = theOpponents.values();
+	   	ArrayList<Wrestler> aw = new ArrayList<Wrestler> (wc);	
+	   	
+		int count=0;			
+		while ( aw.size() > count ) {
+			Wrestler w = aw.get(count);		
+		    List<CellData> row = writeMasterSeedingPointsRow(w);	
+		    rows.add(new RowData().setValues(row));
+			count ++;
+		}
+		AddSheetRequest addSheet = new AddSheetRequest();
+		addSheet.setProperties(new SheetProperties().setTitle(SHEET_SEEDING_PRESTIGE_MASTER));
+		List<Request> requests = new ArrayList<Request>();
+		    
+		requests.add(new Request().setAddSheet(addSheet));
+		BatchUpdateSpreadsheetRequest requestBody = new BatchUpdateSpreadsheetRequest();
+		requestBody.setRequests(requests);
+
+		service.spreadsheets().batchUpdate(this.getSheetId(), requestBody).execute();
+				
+		/* Setting the body data of the gameplan sheet. */
+		body.setRows(rows);
+		List<Request> updateCellsRequestList = new ArrayList<Request>();
+
+		/* We created a new gameplan sheet.  need to set the grid on the update request */
+		startGrid.setSheetId(this.getSheetId(SHEET_SEEDING_PRESTIGE_MASTER));
+
+		updateCellsRequestList.add(new Request().setUpdateCells(body));               
+
+		BatchUpdateSpreadsheetRequest batchUpdateR = new BatchUpdateSpreadsheetRequest();
+		batchUpdateR.setRequests(updateCellsRequestList);
+		service.spreadsheets().batchUpdate(this.getSheetId(), batchUpdateR).execute();
+		
+		
+		service.spreadsheets().batchUpdate(this.getSheetId(), batchUpdateR).execute();
+		
+		return;
+	}
+	private List<CellData> writeMasterSeedingPointsRow(Wrestler w){
+		
+		List<CellData> row = new ArrayList<CellData>();			
+
+		CellData teamDataCell = new CellData(); 		
+		teamDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(w.getTeamName())) ;
+		row.add(teamDataCell);
+
+		CellData nameDataCell = new CellData(); 		
+		row.add(nameDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(w.getName())) ) ;
+
+		CellData inStateDataCell = new CellData(); 		
+		row.add(inStateDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(w.getSeedingInState())));
+		
+		CellData prestigeDataCell = new CellData(); 		
+		if ( w.getMasterSeedingPrestige() != null ) {
+			row.add(prestigeDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(w.getMasterSeedingPrestige().toString())) ) ;
+		} else {
+			row.add(prestigeDataCell.setUserEnteredValue(new ExtendedValue().setStringValue("")) ) ;
+		}
+	
+		CellData notesDataCell = new CellData(); 		
+		row.add(notesDataCell.setUserEnteredValue(new ExtendedValue().setStringValue(w.getSeedingNotes())) ) ;
+	
+		return row;
 	}
 }

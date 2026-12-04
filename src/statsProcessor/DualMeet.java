@@ -28,8 +28,10 @@ class DualMeet extends Event {
 	public boolean isHome=false;
 	
 	
-	private static String[] HSWeightList= {"106","113","120","126","132","138","144","150","157","165","175","190","215","285"};
+	private static String[] NJWeightList= {"106","113","120","126","132","138","144","150","157","165","175","190","215","285"};
+	private static String[] PAWeightList= {"107","114","121","127","133","139","145","152","160","172","189","215","285"};
 	
+	private static String[] HSWeightList = PAWeightList; 
 	DualMeet() {
 		//defaults to HS weights.  
 		this.initialize(HSWeightList);

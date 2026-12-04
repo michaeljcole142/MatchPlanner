@@ -136,10 +136,10 @@ public class GSGoogleSheetsExtractor {
 	private boolean isADual(String eventString) {
 		
 		String[] tkns = eventString.split("\\|");
-		if ( tkns.length != 3 ) {
+		if ( tkns.length != 4 ) {
 			return false;
 		}
-		if ( tkns[1].split("vs.").length == 2 ) {
+		if ( tkns[0].split("vs.").length == 2 ) {
 			return true;
 		}
 		return false;
@@ -155,8 +155,8 @@ public class GSGoogleSheetsExtractor {
         String wrestler2 = wrestlerV;
         wrestler2=wrestler2.trim();
         
-        if (matchName.contains("Varsity Match")) {
-			String VS = matchName.split("\\|")[1];
+        if (matchName.contains("Match Score")) {
+			String VS = matchName.split("\\|")[0];
 			 homeTeam = VS.split("vs.")[0].trim();
 			 visitorTeam = VS.split("vs.")[1].trim();
 			 homeTeam=homeTeam.trim();		
@@ -253,7 +253,8 @@ public class GSGoogleSheetsExtractor {
 		}
 		GSDualMeet theDual = new GSDualMeet();
 		theDual.setMainTeam(team);
-		String VS = eventString.split("\\|")[1];
+		String VS = eventString.split("\\|")[0];
+		
 		String dt = eventString.substring(14,24);
 		String homeTeam = VS.split("vs.")[0].trim();
 		String visitorTeam = VS.split("vs.")[1].trim();
@@ -273,8 +274,9 @@ public class GSGoogleSheetsExtractor {
 	
 	private boolean isMatchHeaderToken(List<Object> thisRow ) {
 		if ( thisRow.size() >= 1 ) {
-			String token = thisRow.get(0).toString().substring(0,GS_DUAL_HEADER_TOKEN.length());
-			if ( token.equals(GS_DUAL_HEADER_TOKEN)  ) {
+			//String token = thisRow.get(0).toString().substring(0,GS_DUAL_HEADER_TOKEN.length());
+			String token = thisRow.get(0).toString();
+			if ( token.contains("Match Score"))   {
 				verboseMessage("Token is match header " + token); 
 				return true;
 			}
@@ -308,8 +310,8 @@ public class GSGoogleSheetsExtractor {
        System.out.println("size->" + d.getDualSize());
 	   for ( int i=0; i< d.getDualSize(); i++ ) {
 		   System.out.println("getting->" + rowNumAt + " ->"  + rowCheck);
-
 			List<Object> aRow = resultSheet.get(rowNumAt+rowCheck);
+			System.out.println("aRow->" + aRow.toString());
 			String weightCell = aRow.get(0).toString();
 			String wrestlerH = aRow.get(1).toString();
 			String wrestlerV = aRow.get(2).toString();
@@ -626,6 +628,7 @@ public class GSGoogleSheetsExtractor {
 						   */
 						   if ( this.isADual(eventString) ) {
 							   verboseMessage(" and dual confirmed. ");
+							 System.out.println("eventString->" + eventString); 
 							   GSDualMeet d = this.initializeDual(eventString);
 							   rowNumAt++;
 							   /* This code makes sure the next 6 records are of dual format. 

@@ -1,7 +1,9 @@
 package statsProcessor;
 
 
-
+/*
+ *  xThis represents a individual wrestling match.
+ */
 
 class Bout {
 	
@@ -16,7 +18,7 @@ class Bout {
 	private String result="";
 	private String round="";  /* this is used for tournaments. */
 	private Event event;
-	
+	private Integer caliberPoints=0;
 
 
 	public boolean isLossByInjury() {
@@ -65,7 +67,12 @@ class Bout {
 	public void setOpponentTeam( String oppTeam ) {
 		opponentTeam = oppTeam;
 	}
-
+	public void setCaliberPoints(Integer p) {
+		this.caliberPoints=p;
+	}
+	public Integer getCaliberPoints() {
+		return this.caliberPoints;
+	}
 	public void setWin() {
 		winOrLose = WrestlingLanguage.WinOrLose.WIN;
 	}
@@ -95,7 +102,8 @@ class Bout {
 	}
 	public String toString() {
 		Event e = getEvent();
-		String title = e.getEventTitle();
+		String title = "";
+		if ( e != null ) title=e.getEventTitle();
 		
 		return "Weight: " + weight + " " + mainName + " " + winOrLose + " by " + result + " VS " + opponentName + " (" + opponentTeam + ") on " + matchDate + " @ " + title + " " + round;
 	}

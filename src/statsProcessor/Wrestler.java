@@ -1,6 +1,7 @@
 package statsProcessor;
 
 import java.util.*;
+import java.text.DecimalFormat;
 
 
 /*
@@ -39,6 +40,14 @@ class Wrestler {
 	private int lossByMD;
 	private int lossByTech;
 	
+	private WrestlingLanguage.Prestige districtSeedingPrestige=null;
+	private WrestlingLanguage.Prestige regionSeedingPrestige=null;
+	private WrestlingLanguage.Prestige stateSeedingPrestige=null;
+	private WrestlingLanguage.Prestige masterSeedingPrestige=null;
+	private String seedingInState="";
+	private String seedingNotes="";
+	private Boolean trackSeedingManual=false;
+	
 	private WeighInHistory wiHistory;
 	
 	/* These 2 attributes are used to force where we put the wrestler in the reporting
@@ -71,12 +80,30 @@ class Wrestler {
 		return "9999";
 	}
 	public String getPrintWeight() {
+		
+		if ( ExtractFactory.isHS() ) {
+			int wA = ExtractFactory.getWeightAllowance();
+			Float lwi=null;
+			if ( this.wiHistory!= null ) {
+				lwi= this.wiHistory.getLastWI();
+			}
+			String[] weights = DualMeet.getHSWeightList();
+			if ( lwi != null && lwi > 0 ) {
+				for ( int i = 0; i < weights.length; i++) {
+					int wAt = Integer.parseInt(weights[i]);
+					if ( lwi <= wAt + wA ) {
+						return weights[i];
+					}
+				}
+			}
+		}
 		if ( forceWeight != null ) {
 			if ( forceWeight.length() > 0 ) {
 				return forceWeight;
 			}
 		}
-		return getLowestWeightWrestled();
+		return this.getLowestWeightWrestled();
+		
 	}
 	public int getPrintRank() {
 		if (forceRank == null ) {
@@ -91,8 +118,8 @@ class Wrestler {
 	public void setForceWeight( String w ) { forceWeight = w; }
 	public void setForceRank ( Integer i ) { forceRank = i; }
 	
-	List<Bout> bouts = new ArrayList<Bout> ();
-	List<Bout> lastYearBouts = new ArrayList<Bout> ();
+	private List<Bout> bouts = new ArrayList<Bout> ();
+	private List<Bout> lastYearBouts = new ArrayList<Bout> ();
 
 	public List<Bout> getBouts() { return bouts; }
 	
@@ -100,6 +127,16 @@ class Wrestler {
 
 	public List<Bout> getLastYearBouts() { return this.lastYearBouts;}
 	
+	public String calculateLastYearRecord() {
+		int wins=0;
+		int losses=0;
+		List<Bout> theBouts = this.lastYearBouts;
+		for ( int ii=0; ii < theBouts.size(); ii++ ) {
+			Bout b = theBouts.get(ii);
+			if ( b.isAWin() ) { wins++; } else {losses++; }
+		}
+		return wins+"W-" + losses+"L";
+	}
 	public WeighInHistory getWeighInHistory() { return wiHistory; }
 	
 	public void setWeighInHistory(WeighInHistory wih ) { wiHistory = wih; }
@@ -221,7 +258,10 @@ class Wrestler {
 	public void setRosteredLastYearOff() { rosteredLastYear = false; }
 	
 	public String getTrackLastYearWtClass() { return trackLastYearWtClass; }
-	public String getTrackLastYearRecord() { return trackLastYearRecord; }
+	public String getTrackLastYearRecord() { 
+		//return this.calculateLastYearRecord();
+			return trackLastYearRecord; 
+	}
 	
 	public void setTrackLastYearWtClass(String w) { 
 		trackLastYearWtClass = w; 
@@ -232,6 +272,8 @@ class Wrestler {
 	
 	
 	public void addBout(Bout b) {
+System.out.println("adding bout->" + b);
+
 		String cmd=b.getMatchDate();
 		if (cmd == null ) {
 			Event e = b.getEvent();
@@ -390,5 +432,137 @@ class Wrestler {
 	}
 	public int hashCode() {
 		return getName().hashCode() + getTeamName().hashCode();
+	}
+	
+	public  WrestlingLanguage.Prestige getDistrictSeedingPrestige() {
+		return districtSeedingPrestige;
+	};
+	public WrestlingLanguage.Prestige getRegionSeedingPrestige() {
+		return regionSeedingPrestige;
+	}
+	public WrestlingLanguage.Prestige getStateSeedingPrestige() {
+		return stateSeedingPrestige;
+	}
+	public WrestlingLanguage.Prestige getMasterSeedingPrestige() {
+		return masterSeedingPrestige;
+	}
+	
+	public  void setDistrictSeedingPrestige(WrestlingLanguage.Prestige p) {
+		districtSeedingPrestige=p;
+		if ( masterSeedingPrestige == null || districtSeedingPrestige.compareTo(masterSeedingPrestige) > 0 )  {
+			setMasterSeedingPrestige(p);
+		}
+	};
+	public void setRegionSeedingPrestige(WrestlingLanguage.Prestige p) {
+		regionSeedingPrestige = p;
+		if ( masterSeedingPrestige == null || regionSeedingPrestige.compareTo(masterSeedingPrestige) > 0 )  {
+			setMasterSeedingPrestige(p);
+		}
+	}
+	public void setStateSeedingPrestige(WrestlingLanguage.Prestige p) {
+		stateSeedingPrestige = p;
+		if ( masterSeedingPrestige == null || stateSeedingPrestige.compareTo(masterSeedingPrestige) > 0 )  {
+			setMasterSeedingPrestige(p);
+		}
+	}
+	public void setMasterSeedingPrestige(WrestlingLanguage.Prestige p) {
+		masterSeedingPrestige = p;
+	}
+	public void setMasterSeedingPrestige(String p) {
+		if ( p == null || p.length() == 0 || p.isBlank() ) { masterSeedingPrestige=null; return; }
+		System.out.println("p->" + p + "<-");
+		masterSeedingPrestige = WrestlingLanguage.Prestige.valueOf(p);
+	}
+	public String getSeedingInState() {
+		return this.seedingInState;
+	}
+	public void setSeedingInState(String s) {
+		this.seedingInState=s;
+	}
+	public String getSeedingNotes() {
+		return this.seedingNotes;
+	}
+	public void setSeedingNotes(String n) {
+		this.seedingNotes=n;
+	}
+	public String getHighestSeedingPrestige() {
+		if ( masterSeedingPrestige != null ) {
+			return masterSeedingPrestige.toString();
+		} 
+		return "";
+	}
+	public double calculateMatchPoints() {
+		int wins = this.getWins();
+		int total = this.getWins() + this.getLosses();
+		if ( total == 0 ) return 0;
+		double r = (((double)wins)/total)*100;
+		if ( total < 12 ) {
+			r = r - ((12-total)*8);
+		}
+        DecimalFormat df = new DecimalFormat("#.##");
+        String formatted = df.format(r);
+        double roundedDecimalFormat = Double.parseDouble(formatted);
+		return roundedDecimalFormat;
+	}
+	public Integer calculatePrestigePoints() {
+		
+		if ( masterSeedingPrestige == WrestlingLanguage.Prestige.S1st) {
+			return 100;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.S2nd) {
+			return 95;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.S3rd) {
+			return 90;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.S4th) {
+			return 85;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.S5th) {
+			return 80;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.S6th) {
+			return 75;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.S7th) {
+			return 70;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.S8th) {
+			return 65;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.R1st) {
+			return 60;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.R2nd) {
+			return 50;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.R3rd) {
+			return 45;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.R4th) {
+			return 40;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.R5th) {
+			return 35;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.R6th) {
+			return 30;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.D1st) {
+			return 25;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.D2nd) {
+			return 15;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.D3rd) {
+			return 10;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.D4th) {	
+			return 5;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.D5th) {	
+			return 3;
+		} else if ( masterSeedingPrestige == WrestlingLanguage.Prestige.D6th) {	
+			return 1;
+		}
+		return 0;
+	}
+	
+	public Integer calculateCaliberPoints() {
+		
+		Integer points = 0;
+		for ( int i=0; i < bouts.size(); i++ ) {
+			Bout b = bouts.get(i);
+			points += b.getCaliberPoints();
+		}
+		return points;
+	}
+	public void setTrackSeedingManual(Boolean b) {
+		this.trackSeedingManual=b;
+	}
+	public Boolean getTrackSeedingManual() {
+		return this.trackSeedingManual;
 	}
 }

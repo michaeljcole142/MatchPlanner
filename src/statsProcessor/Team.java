@@ -16,7 +16,11 @@ class Team {
 	private List<Tournament> prestigeLastYear = new ArrayList<Tournament> ();
 	private List<Tournament> prestige2YearsAgo = new ArrayList<Tournament>();
 	private List<Tournament> prestige3YearsAgo = new ArrayList<Tournament>();
+	private List<Tournament> prestigeForSeeding = new ArrayList<Tournament>();
 	private List<Bout> lastYearBouts = new ArrayList<Bout> ();
+	
+	private Hashtable<String,Wrestler>  opponentPrestige = new Hashtable<String,Wrestler>();
+	private List<String> opponentPrestigeTeamList = new ArrayList<String>();
 
 	/*
 	 * This roster is key'd on the wrestler's name.
@@ -35,11 +39,13 @@ class Team {
 	public List<Tournament> getPrestigeLastYear() { return prestigeLastYear; }
 	public List<Tournament> getPrestige2YearsAgo() { return prestige2YearsAgo; }
 	public List<Tournament> getPrestige3YearsAgo() { return prestige3YearsAgo; }
+	public List<Tournament> getPrestigeForSeeding() { return prestigeForSeeding; }
 	
 	public void addPrestigeLastYearTournament(Tournament t) { prestigeLastYear.add(t); }
 	public void addPrestige2YearsAgoTournament(Tournament t) { prestige2YearsAgo.add(t); }
 	public void addPrestige3YearsAgoTournament(Tournament t) { prestige3YearsAgo.add(t); }
-	
+	public void addPrestigeForSeeding(Tournament t) { prestigeForSeeding.add(t); }
+
 	public Hashtable<String,Wrestler> getRoster() { return theRoster; }
 	public List<Wrestler> getNotWrestlingThisYear() {
 		return notWrestlingThisYear;
@@ -194,8 +200,10 @@ class Team {
 			if ( lastYearWrestler != null ) {
 				atWrestler = theRoster.get(key);
 				atWrestler.setRosteredLastYearOn();
-				atWrestler.setTrackLastYearRecord(lastYearWrestler.getTrackRecord());
-				atWrestler.setTrackLastYearWtClass(lastYearWrestler.getTrackWtClass());
+				atWrestler.setTrackLastYearRecord(lastYearWrestler.getTrackLastYearRecord());
+atWrestler.printVerbose();
+lastYearWrestler.printVerbose();
+				//				atWrestler.setTrackLastYearWtClass(lastYearWrestler.getTrackWtClass());
 			} else {
 				atWrestler.setRosteredLastYearOff();	
 			}
@@ -218,5 +226,22 @@ class Team {
 			}
 		}
     }
+	 public Hashtable<String,Wrestler> getOpponentPrestigeHash() {
+			return opponentPrestige;
+	}
+		
+	public void addWrestlerPrestige(Wrestler w) {
+		opponentPrestige.put(w.getTeamName()+ "|" + w.getName(),w);
+		System.out.println("HASHSIZE->" + opponentPrestige.size());
+	}
+	public Wrestler getWrestlerPrestige(String name, String team) {
+		return opponentPrestige.get(team + "|" + name);
+	}
+	public void addOpponentPrestigeTeamList(String t) {
+		opponentPrestigeTeamList.add(t);
+	}
+	public Boolean isOnOpponentPrestigeTeamList(String t) {
+		return opponentPrestigeTeamList.contains(t);
+	}
 	
-}
+} 

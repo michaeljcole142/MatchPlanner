@@ -137,6 +137,7 @@ public class HSGoogleSheetsExtractor {
   
 	private static String SHEET_RESULTS="Results";
 	private static String SHEET_LAST_YEAR_RESULTS="LastYearResults";
+	
 
 	private static String SHEET_WEIGHIN_HISTORY="WeighInHistory";
 	private static String SHEET_ROSTER="Roster";
@@ -144,6 +145,8 @@ public class HSGoogleSheetsExtractor {
 	private static String SHEET_PRESTIGE_LAST_YEAR="PrestigeLastYear";
 	private static String SHEET_PRESTIGE_2_YEAR="Prestige2YrsAgo";
 	private static String SHEET_PRESTIGE_3_YEAR="Prestige3YrsAgo";
+
+
 
 	
 	private String sheetId;
@@ -199,6 +202,7 @@ public class HSGoogleSheetsExtractor {
 			if ( matchString.equals(DOUBLE_FORFEIT_TOKEN) ) {
 				return null;
 			}
+			System.out.println("Split failed->" + mString + " weight->" + weight);		
 			throw new ExcelExtractorException ("split on over failed for " + matchString,rowNumAt);
 		}
 		String firstString = tokens[0];
@@ -632,7 +636,7 @@ System.out.println("mString->" + mString);
 	    *   Should find 14 weights in a dual.  
 		*/
        // NEED TO FIX WEIGHT CLASS NUMBERS
-	   for ( int i=0; i<14; i++ ) {
+	   for ( int i=0; i<DualMeet.getHSWeightList().length; i++ ) {
 			List<Object> aRow = resultSheet.get(rowNumAt+rowCheck);
 			String weightCell = aRow.get(1).toString();
 			String matchCell = aRow.get(2).toString();
@@ -1513,6 +1517,8 @@ System.out.println("mString->" + mString);
 		syncPrestige(theTeam,year);
 		return theTeam;
 	}
+	
+
 	public Team extractTeam() throws Exception {
 
         Team theTeam = new Team();

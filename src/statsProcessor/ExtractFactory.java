@@ -19,8 +19,16 @@ class ExtractFactory {
 	private static String homeTeam="";		// home team name ( this is the name the website uses for them.
 	private static String CJResultsId;			// home file if using excel.
 	private static String ageLevel=""; 		//This should be GS or HS
+	private static String state=""; 		//This should be PA or NJ for now.
+	private static int weightAllowance=0;
+	private static boolean seedingOnly=false;
 	
-    private static void processArgs(String[] args) throws Exception {
+	public static int getWeightAllowance() { return weightAllowance; }
+	public static Boolean isHS() {
+		if ( ageLevel.equals("HS")) { return true; }
+		return false;
+	}
+	private static void processArgs(String[] args) throws Exception {
 		int i=0;
 		System.out.println("args are " + args.length + "    ->" + args );
 		while ( i < args.length) {
@@ -57,9 +65,18 @@ class ExtractFactory {
 			} else if (arg.equals("-type") ) {
 				i++;
 				fileType = args[i];
+			} else if (arg.equals("-st") ) {
+				i++;
+				state = args[i];
 			} else if (arg.equals("-al") ) {
 				i++;
 				ageLevel=args[i];
+			} else if ( arg.equals("-wa")) {
+				i++;
+				weightAllowance = Integer.parseInt(args[i]);
+			} else if ( arg.equals("-seed")) {
+				//i++;
+				seedingOnly=true;
 			} else {
 				 throw new Exception ("Unknown Argument <" + args[i]);
 			}
@@ -91,15 +108,54 @@ class ExtractFactory {
 					GSGoogleSheetsWriter e = new GSGoogleSheetsWriter(opponentTeam,opponentSheetId);
 					e.writeTeam(theOpponentTeam,homeTeam);
 				} else if ( ageLevel.contentEquals("HS" ) ) {
-					HSGoogleSheetsExtractor extractor = new HSGoogleSheetsExtractor(opponentTeam,opponentSheetId);
-					//use for all teams
-					//GoogleSheetsExtractor extractor = new GoogleSheetsExtractor(CJResultsId);
-					System.out.println("Working with file <" + opponentSheetId + "> opponentTeam <" + opponentTeam + ">"); 
-					Team theOpponentTeam = extractor.extractTeam();
-					HSGoogleSheetsExtractor homeExtractor = new HSGoogleSheetsExtractor(homeTeam,homeSheetId);
-					Team homeTeam= homeExtractor.extractTeam();
-					HSGoogleSheetsWriter e = new HSGoogleSheetsWriter(opponentTeam,opponentSheetId);
-					e.writeTeam(theOpponentTeam,homeTeam);
+					if ( state.equals("NJ") ) {
+						HSGoogleSheetsExtractor extractor = new HSGoogleSheetsExtractor(opponentTeam,opponentSheetId);
+
+						//use for all teams
+						//GoogleSheetsExtractor extractor = new GoogleSheetsExtractor(CJResultsId);
+						System.out.println("Working with file <" + opponentSheetId + "> opponentTeam <" + opponentTeam + ">"); 
+						Team theOpponentTeam = extractor.extractTeam();
+						
+						HSGoogleSheetsExtractor homeExtractor = new HSGoogleSheetsExtractor(homeTeam,homeSheetId);
+						Team homeTeam= homeExtractor.extractTeam();
+						HSGoogleSheetsWriter e = new HSGoogleSheetsWriter(opponentTeam,opponentSheetId);
+						e.writeTeam(theOpponentTeam,homeTeam);
+					} else { //default to PA
+						if ( seedingOnly) {
+							System.out.println("SEEDING PA IS THE STATE");
+							PAHSGoogleSheetsExtractor extractor = new PAHSGoogleSheetsExtractor(opponentTeam,opponentSheetId);
+							//use for all teams
+							//GoogleSheetsExtractor extractor = new GoogleSheetsExtractor(CJResultsId);
+							//System.out.println("Working with file <" + opponentSheetId + "> opponentTeam <" + opponentTeam + ">"); 
+							PAHSGoogleSheetsExtractor homeExtractor = new PAHSGoogleSheetsExtractor(homeTeam,homeSheetId);
+							Team homeTeam= homeExtractor.extractTeamSeedingOnly();
+							homeExtractor.extractSeedingPrestigeMaster(homeTeam);
+							homeExtractor.extractSeedingPrestige(homeTeam);
+							homeExtractor.syncSeedingPrestige(homeTeam);
+							homeExtractor.extractTrackCaliberPoints(homeTeam);
+							HSGoogleSheetsWriter h = new HSGoogleSheetsWriter(ExtractFactory.homeTeam,homeSheetId);
+							h.writeSeedingPoints(homeTeam);
+							h.writeMasterSeedingPoints(homeTeam);
+						} else {
+							System.out.println("PA IS THE STATE");
+							PAHSGoogleSheetsExtractor extractor = new PAHSGoogleSheetsExtractor(opponentTeam,opponentSheetId);
+							//use for all teams
+							//GoogleSheetsExtractor extractor = new GoogleSheetsExtractor(CJResultsId);
+							System.out.println("Working with file <" + opponentSheetId + "> opponentTeam <" + opponentTeam + ">"); 
+							Team theOpponentTeam = extractor.extractTeam();
+							PAHSGoogleSheetsExtractor homeExtractor = new PAHSGoogleSheetsExtractor(homeTeam,homeSheetId);
+							Team homeTeam= homeExtractor.extractTeam();
+							//homeExtractor.extractSeedingPrestigeMaster(homeTeam);
+							//homeExtractor.extractSeedingPrestige(homeTeam);
+							//homeExtractor.syncSeedingPrestige(homeTeam);
+							HSGoogleSheetsWriter e = new HSGoogleSheetsWriter(opponentTeam,opponentSheetId);
+							e.writeTeam(theOpponentTeam,homeTeam);
+							//HSGoogleSheetsWriter h = new HSGoogleSheetsWriter(ExtractFactory.homeTeam,homeSheetId);
+							//h.writeSeedingPoints(homeTeam);
+							//h.writeMasterSeedingPoints(homeTeam);
+						}
+				
+					}
 				} else {
 					System.out.println("You need to set -al for Age Level.  Values are 'GS' or 'HS'.");
 				}
